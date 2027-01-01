@@ -1,0 +1,36 @@
+From 0aa3087f7ef715c620d7dd438307b5f789b621ef Mon Sep 17 00:00:00 2001
+From: wangzhizhou <824219521@qq.com>
+Date: Wed, 30 Dec 2026 22:04:05 +0800
+Subject: [PATCH] fix: prepare 26.3/26.4 join packets for the limbo login
+ sequence
+
+joinPackets prepared joinGame1212 with an open-ended range (1.21.2 and
+above) and never added the 26.3/26.4 variants that are already built a
+few lines earlier. fastprepare therefore keeps serving the 1.21.2 packet
+for 26.3/26.4 clients, encoded with the 26.4 layout, whose
+previousGamemode is -1 (varint 0xFF 0xFF 0xFF 0xFF 0x0F). Clients that
+read the field as a VarInt (vanilla) tolerate it, but protocol readers
+that expect a single byte (e.g. Geyser/mcprotocollib) lose alignment and
+fail with 'Downstream packet error'.
+
+Narrow joinGame1212 to 1.21.2-26.2 and add 26.3 and 26.4, matching what
+fastRejoinPackets already does.
+---
+ .../src/main/java/net/elytrium/limboapi/server/LimboImpl.java | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/plugin/src/main/java/net/elytrium/limboapi/server/LimboImpl.java b/plugin/src/main/java/net/elytrium/limboapi/server/LimboImpl.java
+index f93f3ac3..feea94fd 100644
+--- a/plugin/src/main/java/net/elytrium/limboapi/server/LimboImpl.java
++++ b/plugin/src/main/java/net/elytrium/limboapi/server/LimboImpl.java
+@@ -216,7 +216,9 @@ protected void refresh() {
+         .prepare(joinGame1194, ProtocolVersion.MINECRAFT_1_19_4, ProtocolVersion.MINECRAFT_1_19_4)
+         .prepare(joinGame120, ProtocolVersion.MINECRAFT_1_20, ProtocolVersion.MINECRAFT_1_20_5)
+         .prepare(joinGame121, ProtocolVersion.MINECRAFT_1_21, ProtocolVersion.MINECRAFT_1_21)
+-        .prepare(joinGame1212, ProtocolVersion.MINECRAFT_1_21_2);
++        .prepare(joinGame1212, ProtocolVersion.MINECRAFT_1_21_2, ProtocolVersion.MINECRAFT_26_2);
++        .prepare(joinGame263, ProtocolVersion.MINECRAFT_26_3, ProtocolVersion.MINECRAFT_26_3);
++        .prepare(joinGame264, ProtocolVersion.MINECRAFT_26_4);
+ 
+     PreparedPacket fastRejoinPackets = this.plugin.createPreparedPacket();
+     this.createFastClientServerSwitch(legacyJoinGame, ProtocolVersion.MINECRAFT_1_7_2)
